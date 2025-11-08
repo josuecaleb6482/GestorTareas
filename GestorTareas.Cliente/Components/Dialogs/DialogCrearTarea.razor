@@ -1,0 +1,60 @@
+@using GestorTareas.Shared.DTOs
+@using GestorTareas.Domain.Models
+@using MudBlazor
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="titulo" Label="Título" Variant="Variant.Outlined" Required="true" />
+        <MudTextField @bind-Value="descripcion" Label="Descripción" Variant="Variant.Outlined" Lines="3" Class="mt-3" />
+        <MudSelect @bind-Value="estadoSeleccionado" Label="Estado" Variant="Variant.Outlined" Class="mt-3" Required="true">
+            @if (Estados != null)
+            {
+                @foreach (var estado in Estados)
+                {
+                    <MudSelectItem Value="@estado.EstadoId">@estado.Nombre</MudSelectItem>
+                }
+            }
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancelar">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Guardar">Crear</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public Func<CrearTareaRequest, Task>? OnGuardar { get; set; }
+    [Parameter] public List<Estado>? Estados { get; set; }
+
+    private string titulo = string.Empty;
+    private string descripcion = string.Empty;
+    private Guid estadoSeleccionado;
+
+    protected override void OnInitialized()
+    {
+        estadoSeleccionado = Estados?.FirstOrDefault()?.EstadoId ?? Guid.Empty;
+    }
+
+    private async Task Guardar()
+    {
+        if (string.IsNullOrWhiteSpace(titulo))
+        {
+            Snackbar.Add("El título es obligatorio", Severity.Warning);
+            return;
+        }
+
+        var request = new CrearTareaRequest(titulo, descripcion, estadoSeleccionado);
+        if (OnGuardar != null)
+        {
+            await OnGuardar(request);
+        }
+        MudDialog.Close();
+    }
+
+    private void Cancelar()
+    {
+        MudDialog.Cancel();
+    }
+}

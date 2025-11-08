@@ -1,0 +1,237 @@
+@page "/"
+@using GestorTareas.Cliente.Components.Dialogs
+@using GestorTareas.Cliente.Services
+@using GestorTareas.Domain
+@using GestorTareas.Domain.Models
+@using GestorTareas.Shared.DTOs
+@inject TareasApiClient TareasApi
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<PageTitle>Gestor de Tareas</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Gestor de Tareas</MudText>
+<MudText Typo="Typo.body1" Class="mb-4">Administra tus tareas con estados y control de concurrencia</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AbrirDialogoCrear" Class="mb-4">
+    <MudIcon Icon="@Icons.Material.Filled.Add" Class="mr-2" /> Nueva Tarea
+</MudButton>
+
+@if (tareas == null || estados == null)
+{
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+}
+else if (!tareas.Any())
+{
+    <MudAlert Severity="Severity.Info">No hay tareas registradas</MudAlert>
+}
+else
+{
+    <MudTable Items="tareas" Hover="true" Striped="true" Dense="true">
+        <HeaderContent>
+            <MudTh>Título</MudTh>
+            <MudTh>Descripción</MudTh>
+            <MudTh>Estado</MudTh>
+            <MudTh>Fecha Creación</MudTh>
+            <MudTh>Acciones</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Título">@context.Titulo</MudTd>
+            <MudTd DataLabel="Descripción">@context.Descripcion</MudTd>
+            <MudTd DataLabel="Estado">
+                <MudText Color="ObtenerColorEstado(context.EstadoId)" Typo="Typo.body2">
+                    @ObtenerNombreEstado(context.EstadoId)
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="Fecha Creación">@context.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</MudTd>
+            <MudTd DataLabel="Acciones">
+                <MudIconButton Icon="@Icons.Material.Filled.History" Color="Color.Default" Size="Size.Small" 
+                               OnClick="@(() => VerHistorico(context.TareaId))" 
+                               Title="Ver historial" />
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" Size="Size.Small" 
+                               OnClick="@(() => AbrirDialogoActualizar(context))" 
+                               Title="Editar estado" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" 
+                               OnClick="@(() => EliminarTarea(context.TareaId))" 
+                               Title="Eliminar" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<Tarea>? tareas;
+    private List<Estado>? estados;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarEstados();
+        await CargarTareas();
+    }
+
+    private async Task CargarEstados()
+    {
+        try
+        {
+            var resultado = await TareasApi.ListarEstadosAsync();
+            estados = resultado?.ToList();
+            
+            if (estados == null || !estados.Any())
+            {
+                Snackbar.Add("No se pudieron cargar los estados", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar estados: {ex.Message}");
+            Snackbar.Add($"Error al cargar los estados: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task CargarTareas()
+    {
+        var resultado = await TareasApi.ListarAsync();
+        tareas = resultado?.ToList();
+        StateHasChanged();
+    }
+
+    private async Task AbrirDialogoCrear()
+    {
+        var parameters = new DialogParameters
+        {
+            ["Estados"] = estados,
+            ["OnGuardar"] = new Func<CrearTareaRequest, Task>(async (request) =>
+            {
+                var id = await TareasApi.CrearAsync(request);
+                if (id.HasValue)
+                {
+                    Snackbar.Add("Tarea creada exitosamente", Severity.Success);
+                    await CargarTareas();
+                }
+                else
+                {
+                    Snackbar.Add("Error al crear la tarea", Severity.Error);
+                }
+            })
+        };
+
+        var dialog = await DialogService.ShowAsync<DialogCrearTarea>("Nueva Tarea", parameters);
+        await dialog.Result;
+    }
+
+    private async Task AbrirDialogoActualizar(Tarea tarea)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Tarea"] = tarea,
+            ["Estados"] = estados,
+            ["OnActualizar"] = new Func<Guid, ActualizarEstadoRequest, Task>(async (id, request) =>
+            {
+                var resultado = await TareasApi.ActualizarEstadoAsync(id, request);
+                if (resultado)
+                {
+                    Snackbar.Add("Estado actualizado exitosamente", Severity.Success);
+                    await CargarTareas();
+                }
+                else
+                {
+                    Snackbar.Add("Error: La tarea fue modificada por otro proceso", Severity.Warning);
+                    await CargarTareas();
+                }
+            })
+        };
+
+        var dialog = await DialogService.ShowAsync<DialogActualizarEstado>("Actualizar Estado", parameters);
+        await dialog.Result;
+    }
+
+    private async Task EliminarTarea(Guid tareaId)
+    {
+        var confirmacion = await DialogService.ShowMessageBox(
+            "Confirmar eliminación",
+            "¿Está seguro que desea eliminar esta tarea? Esta acción no se puede deshacer.",
+            yesText: "Eliminar",
+            cancelText: "Cancelar"
+        );
+
+        if (confirmacion != true)
+            return;
+
+        try
+        {
+            var resultado = await TareasApi.EliminarAsync(tareaId);
+            
+            if (resultado)
+            {
+                Snackbar.Add("Tarea eliminada exitosamente", Severity.Success);
+                await CargarTareas();
+            }
+            else
+            {
+                Snackbar.Add("No se pudo eliminar la tarea. Es posible que ya haya sido eliminada.",
+                Severity.Warning);
+
+                await CargarTareas();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al eliminar tarea: {ex.Message}");
+            Snackbar.Add($"Error inesperado al eliminar la tarea: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task VerHistorico(Guid tareaId)
+    {
+        try
+        {
+            var historico = await TareasApi.ObtenerHistoricoAsync(tareaId);
+            
+            if (historico == null)
+            {
+                Snackbar.Add("No se pudo cargar el historial", Severity.Error);
+                return;
+            }
+
+            var parameters = new DialogParameters
+            {
+                ["TareaId"] = tareaId,
+                ["Historico"] = historico
+            };
+
+            var options = new DialogOptions 
+            { 
+                MaxWidth = MaxWidth.Medium, 
+                FullWidth = true 
+            };
+
+            await DialogService.ShowAsync<DialogHistoricoTarea>("Historial de Cambios", parameters, options);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar historial: {ex.Message}");
+            Snackbar.Add($"Error al cargar el historial: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private string ObtenerNombreEstado(Guid estadoId)
+    {
+        var estado = estados?.FirstOrDefault(e => e.EstadoId == estadoId);
+        return estado?.Nombre ?? "Desconocido";
+    }
+
+    private Color ObtenerColorEstado(Guid estadoId)
+    {
+        var nombreEstado = ObtenerNombreEstado(estadoId);
+        
+        return nombreEstado switch
+        {
+            "Pendiente" => Color.Warning,
+            "En Progreso" => Color.Info,
+            "Completada" => Color.Success,
+            _ => Color.Default
+        };
+    }
+
+    [Inject] private IDialogService DialogService { get; set; } = null!;
+}

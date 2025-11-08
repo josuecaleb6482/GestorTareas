@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GestorTareas.Domain\GestorTareas.Domain.csproj" />
+    <ProjectReference Include="..\GestorTareas.Infrastructure\GestorTareas.Infrastructure.csproj" />
+    <ProjectReference Include="..\GestorTareas.Shared\GestorTareas.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

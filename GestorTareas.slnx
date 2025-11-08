@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Elementos de la solución/">
+    <File Path="README.md" />
+    <File Path="scripts_db/scripts_inicial.sql" />
+  </Folder>
+  <Project Path="GestorTareas.Api/GestorTareas.Api.csproj" />
+  <Project Path="GestorTareas.Application/GestorTareas.Application.csproj" />
+  <Project Path="GestorTareas.Cliente/GestorTareas.Cliente.csproj" />
+  <Project Path="GestorTareas.Domain/GestorTareas.Domain.csproj" />
+  <Project Path="GestorTareas.Infrastructure/GestorTareas.Infrastructure.csproj" />
+  <Project Path="GestorTareas.Shared/GestorTareas.Shared.csproj" />
+</Solution>
